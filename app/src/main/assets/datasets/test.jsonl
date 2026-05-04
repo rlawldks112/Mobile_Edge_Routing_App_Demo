@@ -1,0 +1,2 @@
+{"query_id":"test_001","dataset":"gsm8k","question":"What is 1+1?","choices":null,"gold_answer":"2","task_type":"math"}
+{"query_id":"test_002","dataset":"mmlu","question":"Which option is correct?","choices":["A. Apple","B. Banana","C. Cat","D. Dog"],"gold_answer":"A","task_type":"multiple_choice"}

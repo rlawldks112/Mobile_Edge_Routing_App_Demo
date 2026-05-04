@@ -1,0 +1,52 @@
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Gradle
+.gradle/
+build/
+*/build/
+
+# Local config
+local.properties
+
+# Android build outputs
+*.apk
+*.aab
+*.ap_
+*.aar
+
+# Native build outputs
+.externalNativeBuild/
+.cxx/
+
+# Captures
+captures/
+
+# Keystore / signing files
+*.jks
+*.keystore
+keystore.properties
+
+# Logs
+*.log
+
+# Experiment outputs
+*.csv
+*.tsv
+results/
+exports/
+experiment_outputs/
+app/src/main/assets/results/
+
+# Large model files
+*.tflite
+*.onnx
+*.gguf
+*.bin
+*.safetensors
+models/
+
+# OS files
+.DS_Store
+Thumbs.db
