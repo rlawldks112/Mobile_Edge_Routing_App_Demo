@@ -1,7 +1,10 @@
 package com.kimjiahn.llmexperimentdemo.ui
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,19 +20,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjiahn.llmexperimentdemo.data.DatasetLoader
+import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
+import kotlinx.coroutines.launch
 
 private val POLICIES = listOf("ALWAYS_LOCAL", "ALWAYS_EDGE", "ALWAYS_HYBRID")
+private val DATASETS = listOf(
+    "gsm8k_test.jsonl" to "datasets/gsm8k_test.jsonl",
+    "mmlu_test.jsonl" to "datasets/mmlu_test.jsonl",
+    "test.jsonl" to "datasets/test.jsonl"
+)
 
 @Composable
 fun SetupScreen(
     context: Context,
     loadedRows: Int,
-    onGoToBatchRun: (policy: String) -> Unit,
+    selectedDatasetPath: String,
+    onDatasetSelected: (String) -> Unit,
+    onGoToBatchRun: (policy: String, datasetPath: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
@@ -37,9 +50,43 @@ fun SetupScreen(
     }
 
     var selectedPolicy by remember { mutableStateOf(POLICIES[0]) }
+    var selectedDataset by remember { mutableStateOf(selectedDatasetPath) }
     var datasetStatus by remember { mutableStateOf("Loaded dataset rows: $loadedRows") }
     var serverStatus by remember { mutableStateOf("") }
     var configSummary by remember { mutableStateOf("") }
+    var modelStatus by remember {
+        mutableStateOf(DummyLocalEngine.currentModelName?.let { "Local model: $it" } ?: "Local model: not selected")
+    }
+    var isModelLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val modelPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            modelStatus = "Local model selection cancelled"
+            return@rememberLauncherForActivityResult
+        }
+
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }.onFailure {
+            Log.w("DEBUG_MODEL_PICKER", "Could not persist model URI permission", it)
+        }
+
+        isModelLoading = true
+        modelStatus = "Local model: copying and loading..."
+        scope.launch {
+            val result = DummyLocalEngine.loadModelFromUri(context.applicationContext, uri)
+            modelStatus = result.fold(
+                onSuccess = { "Local model loaded: $it" },
+                onFailure = { "Local model load failed: ${it.message}" }
+            )
+            isModelLoading = false
+        }
+    }
 
     Column(
         modifier = modifier
@@ -62,7 +109,30 @@ fun SetupScreen(
         Text("experiment_name: demo_experiment")
         Text("device_label: test_device")
         Text("server_url: http://192.168.0.2:8000")
-        Text("dataset_selection: test.jsonl")
+        Text("dataset_selection: ${selectedDataset.substringAfterLast("/")}")
+        Text(modelStatus)
+
+        Spacer(Modifier.height(4.dp))
+        Text("dataset_selection:")
+        DATASETS.forEach { (label, path) ->
+            Button(
+                onClick = {
+                    selectedDataset = path
+                    onDatasetSelected(path)
+                    datasetStatus = runCatching { DatasetLoader.load(context, path).size }.fold(
+                        onSuccess = { "Loaded dataset rows: $it" },
+                        onFailure = { "Dataset load failed: ${it.message}" }
+                    )
+                    Log.d("DEBUG_DATASET_SELECTED", path)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (path == selectedDataset) "[SELECTED] $label" else label,
+                    fontSize = 12.sp
+                )
+            }
+        }
 
         Spacer(Modifier.height(4.dp))
         Text("policy_selection:")
@@ -93,7 +163,7 @@ fun SetupScreen(
         Button(
             onClick = {
                 Log.d("DEBUG_BUTTON_CLICK", "Load Dataset")
-                val result = runCatching { DatasetLoader.load(context, "datasets/test.jsonl") }
+                val result = runCatching { DatasetLoader.load(context, selectedDataset) }
                 datasetStatus = result.fold(
                     onSuccess = { "Loaded dataset rows: ${it.size}" },
                     onFailure = { "Dataset load failed: ${it.message}" }
@@ -101,6 +171,15 @@ fun SetupScreen(
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Load Dataset") }
+
+        Button(
+            onClick = {
+                Log.d("DEBUG_BUTTON_CLICK", "Select Local Model")
+                modelPicker.launch(arrayOf("*/*"))
+            },
+            enabled = !isModelLoading,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (isModelLoading) "Loading Local Model..." else "Select Local GGUF Model") }
 
         Button(
             onClick = {
@@ -113,7 +192,7 @@ fun SetupScreen(
         Button(
             onClick = {
                 Log.d("DEBUG_BUTTON_CLICK", "Save Config")
-                configSummary = "policy=$selectedPolicy dataset=test.jsonl numQueries=2"
+                configSummary = "policy=$selectedPolicy dataset=${selectedDataset.substringAfterLast("/")} rows=$loadedRows model=${DummyLocalEngine.currentModelName ?: "N/A"}"
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save Config") }
@@ -122,7 +201,7 @@ fun SetupScreen(
             onClick = {
                 Log.d("DEBUG_BUTTON_CLICK", "Go to Batch Run")
                 Log.d("DEBUG_SCREEN_CHANGE", "SETUP_TO_BATCH")
-                onGoToBatchRun(selectedPolicy)
+                onGoToBatchRun(selectedPolicy, selectedDataset)
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Go to Batch Run") }

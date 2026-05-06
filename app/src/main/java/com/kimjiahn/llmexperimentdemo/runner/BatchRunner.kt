@@ -165,7 +165,7 @@ class BatchRunner(
         isPaused = isPaused,
         isStopped = isStopped,
         currentPolicy = config.policy.name,
-        currentDataset = "test.jsonl",
+        currentDataset = config.datasetName,
         currentQueryIndex = index,
         totalQueries = totalQueries,
         currentQueryId = currentQueryId,

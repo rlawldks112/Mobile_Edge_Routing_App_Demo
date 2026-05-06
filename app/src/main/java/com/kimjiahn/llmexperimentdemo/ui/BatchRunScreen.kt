@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kimjiahn.llmexperimentdemo.data.AnswerExtractor
 import com.kimjiahn.llmexperimentdemo.data.DatasetItem
 import com.kimjiahn.llmexperimentdemo.data.PromptBuilder
 import com.kimjiahn.llmexperimentdemo.inference.DummyEdgeEngine
@@ -50,6 +51,7 @@ import kotlinx.coroutines.launch
 fun BatchRunScreen(
     context: Context,
     selectedPolicy: String,
+    selectedDatasetName: String,
     loadedRows: Int,
     firstQueryId: String,
     firstItem: DatasetItem?,
@@ -102,23 +104,26 @@ fun BatchRunScreen(
     ) {
         Text("LLM Experiment Demo Ready", fontSize = 20.sp)
         Text("Current Screen: BatchRun")
+        Text("Dataset: $selectedDatasetName")
         Text("Dataset rows loaded: $loadedRows")
         Text("Router enabled: false")
         Text("Available policies: ALWAYS_LOCAL, ALWAYS_EDGE, ALWAYS_HYBRID")
 
-        // ── Step 4: Dummy Single Query ──────────────────────────────────
+        // Step 4: Single Dataset Query
         Spacer(Modifier.height(8.dp))
-        Text("--- Step 4: Dummy Single Query ---", fontSize = 16.sp)
-        Text("Step 4: Dummy inference ready")
+        Text("--- Step 4: Single Dataset Query ---", fontSize = 16.sp)
+        Text("Step 4: Local/edge inference ready")
         Text("Selected policy: $selectedPolicy")
-        Text("Dummy query id: ${firstItem?.queryId ?: "N/A"}")
+        Text("Query id: ${firstItem?.queryId ?: "N/A"}")
+        Text("Question: ${firstItem?.question ?: "N/A"}")
+        Text("Gold answer: ${firstItem?.goldAnswer ?: "N/A"}")
 
         Button(
             onClick = {
                 Log.d("DEBUG_DUMMY_SINGLE_QUERY_CLICK", "policy=$selectedPolicy queryId=${firstItem?.queryId}")
                 if (isRunning) return@Button
                 if (firstItem == null) {
-                    dummyErrorMessage = "Dummy inference error: no dataset item"
+                    dummyErrorMessage = "Inference error: no dataset item"
                     return@Button
                 }
                 isRunning = true
@@ -142,6 +147,7 @@ fun BatchRunScreen(
                         else -> DummyHybridEngine(DummyLocalEngine, DummyEdgeEngine, 0.6f)
                     }
                     val result = engine.generate(request)
+                    val extraction = AnswerExtractor.evaluate(firstItem, result.text)
                     val endMs = System.currentTimeMillis()
                     val afterSnap = BatteryMonitor.readFullDeviceSnapshot(context)
 
@@ -193,8 +199,8 @@ fun BatchRunScreen(
                         prompt = prompt,
                         goldAnswer = firstItem.goldAnswer,
                         responseText = result.text,
-                        extractedAnswer = null,
-                        isCorrect = null,
+                        extractedAnswer = extraction.extractedAnswer,
+                        isCorrect = extraction.isCorrect,
                         confidence = result.confidence,
                         confidenceThreshold = 0.6f,
                         fallbackUsed = result.fallbackUsed,
@@ -242,23 +248,26 @@ fun BatchRunScreen(
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (isRunning) "Running..." else "Run Dummy Single Query")
+            Text(if (isRunning) "Running..." else "Run Single Dataset Query")
         }
 
         dummyErrorMessage?.let { msg -> Text(msg) }
 
         dummyResult?.let { result ->
             Spacer(Modifier.height(4.dp))
-            Text("--- Dummy Inference Result ---", fontSize = 16.sp)
-            Text("Dummy response text: ${result.text ?: "N/A"}")
-            Text("Dummy confidence: ${result.confidence ?: "N/A"}")
-            Text("Dummy fallback used: ${result.fallbackUsed ?: "N/A"}")
-            Text("Dummy final answer source: ${result.finalAnswerSource ?: "N/A"}")
-            Text("Dummy local latency ms: ${result.localLatencyMs ?: "N/A"}")
-            Text("Dummy edge client latency ms: ${result.edgeClientLatencyMs ?: "N/A"}")
-            Text("Dummy server latency ms: ${result.serverLatencyMs ?: "N/A"}")
-            Text("Dummy success: ${result.success}")
-            Text("Dummy error type: ${result.errorType ?: "N/A"}")
+            val extraction = firstItem?.let { AnswerExtractor.evaluate(it, result.text) }
+            Text("--- Inference Result ---", fontSize = 16.sp)
+            Text("Response text: ${result.text ?: "N/A"}")
+            Text("Extracted answer: ${extraction?.extractedAnswer ?: "N/A"}")
+            Text("Correct: ${extraction?.isCorrect?.toString() ?: "N/A"}")
+            Text("Confidence: ${result.confidence ?: "N/A"}")
+            Text("Fallback used: ${result.fallbackUsed ?: "N/A"}")
+            Text("Final answer source: ${result.finalAnswerSource ?: "N/A"}")
+            Text("Local latency ms: ${result.localLatencyMs ?: "N/A"}")
+            Text("Edge client latency ms: ${result.edgeClientLatencyMs ?: "N/A"}")
+            Text("Server latency ms: ${result.serverLatencyMs ?: "N/A"}")
+            Text("Success: ${result.success}")
+            Text("Error type: ${result.errorType ?: "N/A"}")
         }
 
         // ── Step 5: Battery Monitor ─────────────────────────────────────
@@ -474,7 +483,7 @@ fun BatchRunScreen(
         Text("Step 10: BatchRunner ready")
         Text("Batch status: ${batchRunState?.statusMessage ?: "IDLE"}")
         Text("Current policy: ${batchRunState?.currentPolicy ?: selectedPolicy}")
-        Text("Current dataset: ${batchRunState?.currentDataset ?: "test.jsonl"}")
+        Text("Current dataset: ${batchRunState?.currentDataset ?: selectedDatasetName}")
         Text("Current query index: ${batchRunState?.currentQueryIndex ?: 0}")
         Text("Total queries: ${batchRunState?.totalQueries ?: loadedRows}")
         Text("Current query id: ${batchRunState?.currentQueryId ?: "N/A"}")
@@ -506,6 +515,7 @@ fun BatchRunScreen(
                 val config = BatchRunConfig(
                     experimentId = "demo_experiment",
                     sessionId = "demo_session",
+                    datasetName = selectedDatasetName,
                     policy = policy,
                     confidenceThreshold = 0.6f,
                     maxTokens = 128,
