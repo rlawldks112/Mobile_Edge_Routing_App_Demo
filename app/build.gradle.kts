@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val localBackendCmakeFile = file("src/main/cpp/CMakeLists.txt")
+val useLocalBackendStub = !localBackendCmakeFile.exists()
+
 android {
     namespace = "com.kimjiahn.llmexperimentdemo"
     compileSdk {
@@ -24,19 +27,21 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
 
-        externalNativeBuild {
-            cmake {
-                arguments += "-DCMAKE_BUILD_TYPE=Release"
-                arguments += "-DBUILD_SHARED_LIBS=OFF"
-                arguments += "-DLLAMA_BUILD_COMMON=OFF"
-                arguments += "-DLLAMA_BUILD_EXAMPLES=OFF"
-                arguments += "-DLLAMA_BUILD_TESTS=OFF"
-                arguments += "-DLLAMA_BUILD_TOOLS=OFF"
-                arguments += "-DLLAMA_OPENSSL=OFF"
-                arguments += "-DGGML_NATIVE=OFF"
-                arguments += "-DGGML_BACKEND_DL=OFF"
-                arguments += "-DGGML_CPU_ALL_VARIANTS=OFF"
-                arguments += "-DGGML_LLAMAFILE=OFF"
+        if (localBackendCmakeFile.exists()) {
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DCMAKE_BUILD_TYPE=Release"
+                    arguments += "-DBUILD_SHARED_LIBS=OFF"
+                    arguments += "-DLLAMA_BUILD_COMMON=OFF"
+                    arguments += "-DLLAMA_BUILD_EXAMPLES=OFF"
+                    arguments += "-DLLAMA_BUILD_TESTS=OFF"
+                    arguments += "-DLLAMA_BUILD_TOOLS=OFF"
+                    arguments += "-DLLAMA_OPENSSL=OFF"
+                    arguments += "-DGGML_NATIVE=OFF"
+                    arguments += "-DGGML_BACKEND_DL=OFF"
+                    arguments += "-DGGML_CPU_ALL_VARIANTS=OFF"
+                    arguments += "-DGGML_LLAMAFILE=OFF"
+                }
             }
         }
     }
@@ -57,10 +62,20 @@ android {
     buildFeatures {
         compose = true
     }
-    externalNativeBuild {
-        cmake {
-            path("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+    if (localBackendCmakeFile.exists()) {
+        externalNativeBuild {
+            cmake {
+                path(localBackendCmakeFile)
+                version = "3.22.1"
+            }
+        }
+    }
+    sourceSets {
+        getByName("main") {
+            if (useLocalBackendStub) {
+                java.srcDir("src/localStub/java")
+                kotlin.srcDir("src/localStub/java")
+            }
         }
     }
 }
@@ -74,6 +89,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

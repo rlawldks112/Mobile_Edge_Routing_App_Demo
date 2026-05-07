@@ -30,8 +30,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             LLMExperimentDemoTheme {
                 var currentScreen by remember { mutableStateOf(AppScreen.SETUP) }
-                var selectedPolicy by remember { mutableStateOf("ALWAYS_LOCAL") }
+                var selectedPolicy by remember { mutableStateOf("ALWAYS_EDGE") }
                 var selectedDatasetPath by remember { mutableStateOf("datasets/gsm8k_test.jsonl") }
+                var serverUrl by remember { mutableStateOf("") }
+                var apiKey by remember { mutableStateOf("") }
+
                 val items = remember(selectedDatasetPath) {
                     runCatching { DatasetLoader.load(this@MainActivity, selectedDatasetPath) }
                         .getOrElse {
@@ -49,12 +52,16 @@ class MainActivity : ComponentActivity() {
                             context = this@MainActivity,
                             loadedRows = loadedRows,
                             selectedDatasetPath = selectedDatasetPath,
+                            initialServerUrl = serverUrl,
+                            initialApiKey = apiKey,
                             onDatasetSelected = { datasetPath ->
                                 selectedDatasetPath = datasetPath
                             },
-                            onGoToBatchRun = { policy, datasetPath ->
+                            onGoToBatchRun = { policy, datasetPath, configuredServerUrl, configuredApiKey ->
                                 selectedPolicy = policy
                                 selectedDatasetPath = datasetPath
+                                serverUrl = configuredServerUrl
+                                apiKey = configuredApiKey
                                 currentScreen = AppScreen.BATCH_RUN
                             },
                             modifier = Modifier.padding(innerPadding)
@@ -66,7 +73,9 @@ class MainActivity : ComponentActivity() {
                             loadedRows = loadedRows,
                             firstQueryId = firstQueryId,
                             firstItem = firstItem,
-                            items = items ?: emptyList(),
+                            items = items,
+                            serverUrl = serverUrl,
+                            apiKey = apiKey,
                             onBackToSetup = {
                                 currentScreen = AppScreen.SETUP
                             },

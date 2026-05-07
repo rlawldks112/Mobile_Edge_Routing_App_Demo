@@ -7,6 +7,12 @@ data class TrialRecord(
     val policy: String,
     val selectedMode: String,
     val finalAnswerSource: String?,
+    val edgeRequestId: String? = null,
+    val serverModel: String? = null,
+    val inputTokens: Int? = null,
+    val outputTokens: Int? = null,
+    val httpStatusCode: Int? = null,
+    val serverTimingJson: String? = null,
 
     val queryOrder: Int,
     val queryId: String,
