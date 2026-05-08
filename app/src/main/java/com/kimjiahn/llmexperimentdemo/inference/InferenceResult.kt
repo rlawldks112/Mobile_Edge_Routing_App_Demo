@@ -12,5 +12,8 @@ data class InferenceResult(
     val inputTokens: Int?,
     val outputTokens: Int?,
     val fallbackUsed: Boolean?,
-    val finalAnswerSource: String?
+    val finalAnswerSource: String?,
+    val requestId: String? = null,
+    val httpStatusCode: Int? = null,
+    val serverTimingJson: String? = null
 )

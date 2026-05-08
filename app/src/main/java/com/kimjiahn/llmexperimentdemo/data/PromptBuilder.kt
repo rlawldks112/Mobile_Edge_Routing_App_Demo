@@ -14,7 +14,18 @@ object PromptBuilder {
         "Final answer:"
 
     private fun buildMmluPrompt(item: DatasetItem): String {
-        val choicesText = item.choices?.joinToString("\n") ?: ""
+        val labels = listOf("A", "B", "C", "D")
+        val choicesText = item.choices
+            ?.mapIndexed { index, choice ->
+                val trimmed = choice.trim()
+                if (trimmed.matches(Regex("""^[A-Da-d][.)]\s+.*"""))) {
+                    trimmed
+                } else {
+                    "${labels.getOrElse(index) { "Option ${index + 1}" }}. $trimmed"
+                }
+            }
+            ?.joinToString("\n")
+            ?: ""
         return "Answer the following multiple-choice question.\n" +
                "Return only one option: A, B, C, or D.\n\n" +
                "Question:\n${item.question}\n\n" +

@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.kimjiahn.llmexperimentdemo.data.DatasetLoader
+import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
 import com.kimjiahn.llmexperimentdemo.ui.AppScreen
 import com.kimjiahn.llmexperimentdemo.ui.BatchRunScreen
 import com.kimjiahn.llmexperimentdemo.ui.SetupScreen
@@ -25,25 +26,42 @@ class MainActivity : ComponentActivity() {
 
         Log.d("DEBUG_STEP_10", "Step 10 started")
 
-        val datasetResult = runCatching { DatasetLoader.load(this, "datasets/test.jsonl") }
-        val items = datasetResult.getOrNull()
-        val loadedRows = items?.size ?: 0
-        val firstItem = items?.firstOrNull()
-        val firstQueryId = firstItem?.queryId ?: "N/A"
-
         enableEdgeToEdge()
         setContent {
             LLMExperimentDemoTheme {
                 var currentScreen by remember { mutableStateOf(AppScreen.SETUP) }
-                var selectedPolicy by remember { mutableStateOf("ALWAYS_LOCAL") }
+                var selectedPolicy by remember { mutableStateOf("ALWAYS_EDGE") }
+                var selectedDatasetPath by remember { mutableStateOf("datasets/gsm8k_test.jsonl") }
+                var serverUrl by remember { mutableStateOf("") }
+                var apiKey by remember { mutableStateOf("") }
+
+                val items = remember(selectedDatasetPath) {
+                    runCatching { DatasetLoader.load(this@MainActivity, selectedDatasetPath) }
+                        .getOrElse {
+                            Log.e("DEBUG_DATASET_ERROR", "Failed to load selected dataset: $selectedDatasetPath", it)
+                            emptyList()
+                        }
+                }
+                val loadedRows = items.size
+                val firstItem = items.firstOrNull()
+                val firstQueryId = firstItem?.queryId ?: "N/A"
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     when (currentScreen) {
                         AppScreen.SETUP -> SetupScreen(
                             context = this@MainActivity,
                             loadedRows = loadedRows,
-                            onGoToBatchRun = { policy ->
+                            selectedDatasetPath = selectedDatasetPath,
+                            initialServerUrl = serverUrl,
+                            initialApiKey = apiKey,
+                            onDatasetSelected = { datasetPath ->
+                                selectedDatasetPath = datasetPath
+                            },
+                            onGoToBatchRun = { policy, datasetPath, configuredServerUrl, configuredApiKey ->
                                 selectedPolicy = policy
+                                selectedDatasetPath = datasetPath
+                                serverUrl = configuredServerUrl
+                                apiKey = configuredApiKey
                                 currentScreen = AppScreen.BATCH_RUN
                             },
                             modifier = Modifier.padding(innerPadding)
@@ -51,10 +69,13 @@ class MainActivity : ComponentActivity() {
                         AppScreen.BATCH_RUN -> BatchRunScreen(
                             context = this@MainActivity,
                             selectedPolicy = selectedPolicy,
+                            selectedDatasetName = selectedDatasetPath.substringAfterLast("/"),
                             loadedRows = loadedRows,
                             firstQueryId = firstQueryId,
                             firstItem = firstItem,
-                            items = items ?: emptyList(),
+                            items = items,
+                            serverUrl = serverUrl,
+                            apiKey = apiKey,
                             onBackToSetup = {
                                 currentScreen = AppScreen.SETUP
                             },
@@ -64,5 +85,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        DummyLocalEngine.destroy()
+        super.onDestroy()
     }
 }

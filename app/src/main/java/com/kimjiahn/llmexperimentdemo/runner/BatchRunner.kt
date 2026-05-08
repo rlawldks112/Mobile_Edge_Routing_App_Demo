@@ -59,7 +59,9 @@ class BatchRunner(
             confidenceThreshold = config.confidenceThreshold,
             maxTokens = config.maxTokens,
             temperature = config.temperature,
-            appVersion = config.appVersion
+            appVersion = config.appVersion,
+            serverUrl = config.serverUrl,
+            apiKey = config.apiKey
         )
 
         var successCount = 0
@@ -165,7 +167,7 @@ class BatchRunner(
         isPaused = isPaused,
         isStopped = isStopped,
         currentPolicy = config.policy.name,
-        currentDataset = "test.jsonl",
+        currentDataset = config.datasetName,
         currentQueryIndex = index,
         totalQueries = totalQueries,
         currentQueryId = currentQueryId,

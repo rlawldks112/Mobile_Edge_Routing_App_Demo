@@ -6,9 +6,9 @@ import android.util.Log
 import com.kimjiahn.llmexperimentdemo.data.AnswerExtractor
 import com.kimjiahn.llmexperimentdemo.data.DatasetItem
 import com.kimjiahn.llmexperimentdemo.data.PromptBuilder
-import com.kimjiahn.llmexperimentdemo.inference.DummyEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.DummyHybridEngine
 import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
+import com.kimjiahn.llmexperimentdemo.inference.HttpEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.InferenceRequest
 import com.kimjiahn.llmexperimentdemo.logging.TrialRecord
 import com.kimjiahn.llmexperimentdemo.logging.TrialRepository
@@ -40,11 +40,17 @@ object TrialExecutor {
             temperature = config.temperature
         )
 
+        val edgeEngine = HttpEdgeEngine(
+            serverUrl = config.serverUrl,
+            apiKey = config.apiKey,
+            runId = config.sessionId
+        )
+
         val inferenceResult = when (config.policy) {
             ExecutionPolicy.ALWAYS_LOCAL -> DummyLocalEngine.generate(request)
-            ExecutionPolicy.ALWAYS_EDGE -> DummyEdgeEngine.generate(request)
+            ExecutionPolicy.ALWAYS_EDGE -> edgeEngine.generate(request)
             ExecutionPolicy.ALWAYS_HYBRID ->
-                DummyHybridEngine(DummyLocalEngine, DummyEdgeEngine, config.confidenceThreshold).generate(request)
+                DummyHybridEngine(DummyLocalEngine, edgeEngine, config.confidenceThreshold).generate(request)
         }
         Log.d("DEBUG_INFERENCE_DONE", "queryId=${item.queryId} success=${inferenceResult.success} text=${inferenceResult.text}")
 
@@ -95,6 +101,12 @@ object TrialExecutor {
             policy = config.policy.name,
             selectedMode = selectedMode,
             finalAnswerSource = inferenceResult.finalAnswerSource,
+            edgeRequestId = inferenceResult.requestId,
+            serverModel = inferenceResult.modelName,
+            inputTokens = inferenceResult.inputTokens,
+            outputTokens = inferenceResult.outputTokens,
+            httpStatusCode = inferenceResult.httpStatusCode,
+            serverTimingJson = inferenceResult.serverTimingJson,
             queryOrder = queryOrder,
             queryId = item.queryId,
             dataset = item.dataset,
