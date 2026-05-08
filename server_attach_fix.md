@@ -99,6 +99,8 @@ local/hybrid 선택지는 유지하지만, 현재 테스트 절차에서는 선�
 
 server only 테스트 시 확인할 항목:
 
+- 실제 실험 데이터셋은 `app/src/main/assets/datasets/gsm8k_test.jsonl`과 `app/src/main/assets/datasets/mmlu_test.jsonl`을 사용
+- 현재 `DatasetLoader`는 Android assets에서 읽으므로 데이터셋 파일은 컴퓨터의 프로젝트 assets 폴더에 넣고 APK를 다시 빌드해야 함
 - Setup 화면에서 `server_url` 입력 가능
 - Setup 화면에서 `api_key` 입력 가능
 - `Test Server` 버튼으로 `GET /health` 성공 확인
