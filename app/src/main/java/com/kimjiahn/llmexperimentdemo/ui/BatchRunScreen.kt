@@ -41,6 +41,7 @@ import com.kimjiahn.llmexperimentdemo.monitor.NetworkSnapshot
 import com.kimjiahn.llmexperimentdemo.monitor.TrafficMonitor
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunConfig
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunState
+import com.kimjiahn.llmexperimentdemo.BuildConfig
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunner
 import com.kimjiahn.llmexperimentdemo.runner.ExecutionPolicy
 import com.kimjiahn.llmexperimentdemo.runner.TrialExecutionConfig
@@ -591,13 +592,17 @@ fun BatchRunScreen(
 
         Button(
             onClick = {
-                Log.d("DEBUG_BATCH_START", "Start Batch clicked policy=$selectedPolicy items=${items.size}")
                 if (batchRunState?.isRunning == true) return@Button
                 val policy = when (selectedPolicy) {
                     "ALWAYS_LOCAL" -> ExecutionPolicy.ALWAYS_LOCAL
                     "ALWAYS_EDGE" -> ExecutionPolicy.ALWAYS_EDGE
                     else -> ExecutionPolicy.ALWAYS_HYBRID
                 }
+                // TODO: Remove or replace sanity cap before full profiling experiment.
+                val sanityCap = BuildConfig.DEBUG
+                val effectiveNumQueries = if (sanityCap) minOf(items.size, 5) else items.size
+                Log.d("DEBUG_BATCH_START",
+                    "policy=$policy totalItems=${items.size} effectiveNumQueries=$effectiveNumQueries sanityCapEnabled=$sanityCap")
                 val config = BatchRunConfig(
                     experimentId = "demo_experiment",
                     sessionId = "demo_session",
@@ -606,7 +611,7 @@ fun BatchRunScreen(
                     confidenceThreshold = 0.6f,
                     maxTokens = 128,
                     temperature = 0.0f,
-                    numQueries = items.size,
+                    numQueries = effectiveNumQueries,
                     appVersion = "demo",
                     serverUrl = serverUrl,
                     apiKey = apiKey
