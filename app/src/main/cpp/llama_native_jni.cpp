@@ -13,8 +13,10 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
 
-// Hard cap on generated tokens per call — keeps first tests safe and fast.
-static constexpr int32_t MAX_GENERATE_TOKENS = 32;
+// Hard cap on generated tokens per call.
+// Step Native-3A: raised to 128 to match app-level maxTokens default.
+// Absolute ceiling — prevents runaway generation on slow devices.
+static constexpr int32_t MAX_GENERATE_TOKENS = 128;
 
 static llama_model   *g_model   = nullptr;
 static llama_context *g_context = nullptr;
@@ -124,7 +126,7 @@ Java_com_kimjiahn_llmexperimentdemo_inference_LlamaNative_nativeGenerate(
     }
 
     int32_t safeMaxTokens = (maxTokens <= 0)
-                            ? 16
+                            ? 64
                             : std::min((int32_t)maxTokens, MAX_GENERATE_TOKENS);
     uint32_t n_ctx       = llama_n_ctx(g_context);
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
@@ -132,7 +134,7 @@ Java_com_kimjiahn_llmexperimentdemo_inference_LlamaNative_nativeGenerate(
     std::string preview = promptStr.length() > 80
                           ? promptStr.substr(0, 80) + "..."
                           : promptStr;
-    LOGI("LLAMA_JNI_NATIVE_GENERATE_START: prompt_len=%zu maxTokens=%d safe=%d n_ctx=%u",
+    LOGI("LLAMA_JNI_NATIVE_GENERATE_START: prompt_len=%zu requestedMaxTokens=%d safeMaxTokens=%d n_ctx=%u",
          promptStr.size(), (int)maxTokens, safeMaxTokens, n_ctx);
     LOGD("LLAMA_JNI_NATIVE_GENERATE_START: prompt_preview=%s", preview.c_str());
 
@@ -221,11 +223,12 @@ Java_com_kimjiahn_llmexperimentdemo_inference_LlamaNative_nativeGenerate(
     std::string genPreview = generated.size() > 80
                              ? generated.substr(0, 80) + "..."
                              : generated;
-    LOGI("LLAMA_JNI_NATIVE_GENERATE_DONE: n_generated=%d text_len=%zu preview=%s",
-         n_generated, generated.size(), genPreview.c_str());
+    LOGI("LLAMA_JNI_NATIVE_GENERATE_DONE: n_generated=%d text_len=%zu requestedMaxTokens=%d safeMaxTokens=%d preview=%s",
+         n_generated, (int)generated.size(), (int)maxTokens, safeMaxTokens, genPreview.c_str());
 
-    std::string result = "[LLAMA_GENERATE_OK] " + generated;
-    return env->NewStringUTF(result.c_str());
+    // Return plain generated text — no prefix.
+    // Caller (DummyLocalEngine) detects "ERROR:" prefix for failures.
+    return env->NewStringUTF(generated.c_str());
 }
 
 // ── unload ───────────────────────────────────────────────────────────────────
