@@ -96,6 +96,8 @@ fun BatchRunScreen(
     var batchRunState by remember { mutableStateOf<BatchRunState?>(null) }
     var partialCsvPath by remember { mutableStateOf<String?>(null) }
     var partialCsvRows by remember { mutableStateOf<Int?>(null) }
+    // Hybrid debug
+    var hybridDebugMode by remember { mutableStateOf("real") }
 
     Column(
         modifier = modifier
@@ -525,6 +527,63 @@ fun BatchRunScreen(
         Text("Total saved trials: ${batchRunState?.trialCount ?: trialCount}")
         Text("Partial CSV path: ${partialCsvPath ?: "N/A"}")
         Text("Partial CSV rows: ${partialCsvRows ?: "N/A"}")
+
+        // ── Hybrid Debug Control (DEBUG builds only, ALWAYS_HYBRID only) ──
+        if (selectedPolicy == "ALWAYS_HYBRID") {
+            Spacer(Modifier.height(8.dp))
+            Text("--- Hybrid Debug Control (DEBUG only) ---", fontSize = 16.sp)
+            Text("Current debug mode: $hybridDebugMode")
+            Text("debugFakeConfidence: ${DummyLocalEngine.debugFakeConfidence ?: "null (real)"}")
+
+            Button(
+                onClick = {
+                    DummyLocalEngine.debugFakeConfidence = null
+                    hybridDebugMode = "real"
+                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_DISABLED",
+                        "Hybrid debug disabled — real behavior active")
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (hybridDebugMode == "real") "[SELECTED] Real behavior" else "Real behavior",
+                    fontSize = 12.sp
+                )
+            }
+
+            Button(
+                onClick = {
+                    DummyLocalEngine.debugFakeConfidence = 1.0f
+                    hybridDebugMode = "force_local_success"
+                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_ENABLED",
+                        "Hybrid debug enabled — fakeConfidence=1.0 (no fallback)")
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (hybridDebugMode == "force_local_success")
+                        "[SELECTED] Force local success (confidence=1.0)"
+                    else "Force local success (confidence=1.0)",
+                    fontSize = 12.sp
+                )
+            }
+
+            Button(
+                onClick = {
+                    DummyLocalEngine.debugFakeConfidence = 0.3f
+                    hybridDebugMode = "force_fallback"
+                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_ENABLED",
+                        "Hybrid debug enabled — fakeConfidence=0.3 (fallback to Edge)")
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (hybridDebugMode == "force_fallback")
+                        "[SELECTED] Force fallback (confidence=0.3)"
+                    else "Force fallback (confidence=0.3)",
+                    fontSize = 12.sp
+                )
+            }
+        }
 
         // ── Batch Actions ───────────────────────────────────────────────
         Spacer(Modifier.height(8.dp))

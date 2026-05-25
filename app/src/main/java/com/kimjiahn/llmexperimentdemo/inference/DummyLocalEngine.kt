@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import com.kimjiahn.llmexperimentdemo.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,6 +37,11 @@ object DummyLocalEngine : InferenceEngine {
     val isModelLoaded: Boolean
         get() = loadedModelPath != null
 
+    // Debug only: forces generate() to return a fake local success with this confidence value.
+    // null = real behavior. Only active in BuildConfig.DEBUG builds.
+    @Volatile
+    var debugFakeConfidence: Float? = null
+
     suspend fun loadModelFromUri(context: Context, uri: Uri): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -60,6 +66,27 @@ object DummyLocalEngine : InferenceEngine {
         withContext(Dispatchers.IO) {
             val startMs = System.currentTimeMillis()
             Log.d(TAG, "Local llama.cpp inference start queryId=${request.queryId}")
+
+            if (BuildConfig.DEBUG) {
+                debugFakeConfidence?.let { fakeConf ->
+                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_RESULT",
+                        "queryId=${request.queryId} fakeConfidence=$fakeConf")
+                    return@withContext InferenceResult(
+                        text = "[DEBUG_LOCAL] fake response for ${request.queryId}",
+                        confidence = fakeConf,
+                        success = true,
+                        errorType = null,
+                        modelName = "debug_fake_model",
+                        localLatencyMs = System.currentTimeMillis() - startMs,
+                        edgeClientLatencyMs = null,
+                        serverLatencyMs = null,
+                        inputTokens = null,
+                        outputTokens = null,
+                        fallbackUsed = false,
+                        finalAnswerSource = "LOCAL"
+                    )
+                }
+            }
 
             mutex.withLock {
                 val modelName = loadedModelName
