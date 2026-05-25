@@ -59,7 +59,9 @@ class BatchRunner(
             confidenceThreshold = config.confidenceThreshold,
             maxTokens = config.maxTokens,
             temperature = config.temperature,
-            appVersion = config.appVersion
+            appVersion = config.appVersion,
+            serverUrl = config.serverUrl,
+            apiKey = config.apiKey
         )
 
         var successCount = 0

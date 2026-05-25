@@ -9,5 +9,7 @@ data class BatchRunConfig(
     val maxTokens: Int,
     val temperature: Float,
     val numQueries: Int,
-    val appVersion: String
+    val appVersion: String,
+    val serverUrl: String = "",
+    val apiKey: String = ""
 )

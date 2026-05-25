@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.kimjiahn.llmexperimentdemo.data.AnswerExtractor
 import com.kimjiahn.llmexperimentdemo.data.DatasetItem
 import com.kimjiahn.llmexperimentdemo.data.PromptBuilder
-import com.kimjiahn.llmexperimentdemo.inference.DummyEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.DummyHybridEngine
 import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
+import com.kimjiahn.llmexperimentdemo.inference.HttpEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.InferenceRequest
 import com.kimjiahn.llmexperimentdemo.inference.InferenceResult
 import com.kimjiahn.llmexperimentdemo.logging.CsvExporter
@@ -56,6 +56,8 @@ fun BatchRunScreen(
     firstQueryId: String,
     firstItem: DatasetItem?,
     items: List<DatasetItem>,
+    serverUrl: String,
+    apiKey: String,
     onBackToSetup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,6 +110,8 @@ fun BatchRunScreen(
         Text("Dataset rows loaded: $loadedRows")
         Text("Router enabled: false")
         Text("Available policies: ALWAYS_LOCAL, ALWAYS_EDGE, ALWAYS_HYBRID")
+        Text("Server URL: ${serverUrl.ifBlank { "N/A" }}")
+        Text("API key set: ${apiKey.isNotBlank()}")
 
         // Step 4: Single Dataset Query
         Spacer(Modifier.height(8.dp))
@@ -141,10 +145,15 @@ fun BatchRunScreen(
                         maxTokens = 128,
                         temperature = 0.0f
                     )
+                    val edgeEngine = HttpEdgeEngine(
+                        serverUrl = serverUrl,
+                        apiKey = apiKey,
+                        runId = "demo_session"
+                    )
                     val engine = when (selectedPolicy) {
                         "ALWAYS_LOCAL" -> DummyLocalEngine
-                        "ALWAYS_EDGE" -> DummyEdgeEngine
-                        else -> DummyHybridEngine(DummyLocalEngine, DummyEdgeEngine, 0.6f)
+                        "ALWAYS_EDGE" -> edgeEngine
+                        else -> DummyHybridEngine(DummyLocalEngine, edgeEngine, 0.6f)
                     }
                     val result = engine.generate(request)
                     val extraction = AnswerExtractor.evaluate(firstItem, result.text)
@@ -192,6 +201,12 @@ fun BatchRunScreen(
                         policy = selectedPolicy,
                         selectedMode = selectedMode,
                         finalAnswerSource = result.finalAnswerSource,
+                        edgeRequestId = result.requestId,
+                        serverModel = result.modelName,
+                        inputTokens = result.inputTokens,
+                        outputTokens = result.outputTokens,
+                        httpStatusCode = result.httpStatusCode,
+                        serverTimingJson = result.serverTimingJson,
                         queryOrder = TrialRepository.count() + 1,
                         queryId = firstItem.queryId,
                         dataset = firstItem.dataset,
@@ -258,6 +273,11 @@ fun BatchRunScreen(
             val extraction = firstItem?.let { AnswerExtractor.evaluate(it, result.text) }
             Text("--- Inference Result ---", fontSize = 16.sp)
             Text("Response text: ${result.text ?: "N/A"}")
+            Text("Request id: ${result.requestId ?: "N/A"}")
+            Text("Server model: ${result.modelName ?: "N/A"}")
+            Text("Input tokens: ${result.inputTokens ?: "N/A"}")
+            Text("Output tokens: ${result.outputTokens ?: "N/A"}")
+            Text("HTTP status code: ${result.httpStatusCode ?: "N/A"}")
             Text("Extracted answer: ${extraction?.extractedAnswer ?: "N/A"}")
             Text("Correct: ${extraction?.isCorrect?.toString() ?: "N/A"}")
             Text("Confidence: ${result.confidence ?: "N/A"}")
@@ -435,6 +455,11 @@ fun BatchRunScreen(
         Text("Full trial battery delta: ${fullTrialRecord?.batteryPercentDelta ?: "N/A"}")
         Text("Full trial rx delta: ${fullTrialRecord?.rxBytesDelta ?: "N/A"}")
         Text("Full trial tx delta: ${fullTrialRecord?.txBytesDelta ?: "N/A"}")
+        Text("Full trial edge request id: ${fullTrialRecord?.edgeRequestId ?: "N/A"}")
+        Text("Full trial server model: ${fullTrialRecord?.serverModel ?: "N/A"}")
+        Text("Full trial input tokens: ${fullTrialRecord?.inputTokens ?: "N/A"}")
+        Text("Full trial output tokens: ${fullTrialRecord?.outputTokens ?: "N/A"}")
+        Text("Full trial http status: ${fullTrialRecord?.httpStatusCode ?: "N/A"}")
         Text("Trial count: $trialCount")
 
         Button(
@@ -459,7 +484,9 @@ fun BatchRunScreen(
                         confidenceThreshold = 0.6f,
                         maxTokens = 128,
                         temperature = 0.0f,
-                        appVersion = "demo"
+                        appVersion = "demo",
+                        serverUrl = serverUrl,
+                        apiKey = apiKey
                     )
                     val record = TrialExecutor.executeSingleTrial(
                         context = context,
@@ -521,7 +548,9 @@ fun BatchRunScreen(
                     maxTokens = 128,
                     temperature = 0.0f,
                     numQueries = items.size,
-                    appVersion = "demo"
+                    appVersion = "demo",
+                    serverUrl = serverUrl,
+                    apiKey = apiKey
                 )
                 val runner = BatchRunner(
                     context = context,
