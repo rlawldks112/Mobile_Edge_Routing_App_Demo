@@ -145,7 +145,7 @@ fun BatchRunScreen(
                         queryId = firstItem.queryId,
                         dataset = firstItem.dataset,
                         prompt = prompt,
-                        maxTokens = 128,
+                        maxTokens = 256,
                         temperature = 0.0f
                     )
                     val edgeEngine = HttpEdgeEngine(
@@ -485,7 +485,7 @@ fun BatchRunScreen(
                         sessionId = "demo_session",
                         policy = policy,
                         confidenceThreshold = 0.6f,
-                        maxTokens = 128,
+                        maxTokens = 256,
                         temperature = 0.0f,
                         appVersion = "demo",
                         serverUrl = serverUrl,
@@ -609,7 +609,7 @@ fun BatchRunScreen(
                     datasetName = selectedDatasetName,
                     policy = policy,
                     confidenceThreshold = 0.6f,
-                    maxTokens = 128,
+                    maxTokens = 256,
                     temperature = 0.0f,
                     numQueries = effectiveNumQueries,
                     appVersion = "demo",

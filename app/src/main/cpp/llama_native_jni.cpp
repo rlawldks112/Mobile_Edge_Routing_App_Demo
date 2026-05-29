@@ -16,7 +16,7 @@
 // Hard cap on generated tokens per call.
 // Step Native-3A: raised to 128 to match app-level maxTokens default.
 // Absolute ceiling — prevents runaway generation on slow devices.
-static constexpr int32_t MAX_GENERATE_TOKENS = 128;
+static constexpr int32_t MAX_GENERATE_TOKENS = 256;
 
 static llama_model   *g_model   = nullptr;
 static llama_context *g_context = nullptr;
