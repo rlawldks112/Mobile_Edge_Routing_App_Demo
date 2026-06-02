@@ -114,7 +114,7 @@ class GeminiCloudLocalEngine(
                         inputTokens = null,
                         outputTokens = null,
                         fallbackUsed = false,
-                        finalAnswerSource = "LOCAL",
+                        finalAnswerSource = "CLOUD",
                         requestId = request.queryId,
                         httpStatusCode = response.code,
                         serverTimingJson = null
@@ -147,7 +147,7 @@ class GeminiCloudLocalEngine(
         inputTokens = null,
         outputTokens = null,
         fallbackUsed = false,
-        finalAnswerSource = "LOCAL",
+        finalAnswerSource = "CLOUD",
         requestId = request.queryId,
         httpStatusCode = httpStatusCode,
         serverTimingJson = null
