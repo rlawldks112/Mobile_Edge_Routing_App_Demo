@@ -45,10 +45,10 @@ object TrialExecutor {
             apiKey = config.apiKey,
             runId = config.sessionId
         )
-        val geminiLocalEngine = GeminiCloudLocalEngine()
+        val geminiCloudEngine = GeminiCloudLocalEngine()
 
         val inferenceResult = when (config.policy) {
-            ExecutionPolicy.ALWAYS_LOCAL -> geminiLocalEngine.generate(request)
+            ExecutionPolicy.ALWAYS_CLOUD -> geminiCloudEngine.generate(request)
             ExecutionPolicy.ALWAYS_EDGE -> edgeEngine.generate(request)
             ExecutionPolicy.ALWAYS_HYBRID ->
                 unsupportedHybridResult(request)
@@ -90,7 +90,7 @@ object TrialExecutor {
             } else null
 
         val selectedMode = when (config.policy) {
-            ExecutionPolicy.ALWAYS_LOCAL -> "LOCAL"
+            ExecutionPolicy.ALWAYS_CLOUD -> "CLOUD"
             ExecutionPolicy.ALWAYS_EDGE -> "EDGE"
             ExecutionPolicy.ALWAYS_HYBRID -> "HYBRID"
         }

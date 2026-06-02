@@ -1,10 +1,7 @@
 package com.kimjiahn.llmexperimentdemo.ui
 
 import android.content.Context
-import android.content.Intent
 import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,10 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjiahn.llmexperimentdemo.data.DatasetLoader
 import com.kimjiahn.llmexperimentdemo.inference.CloudModelServerClient
-import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
 import kotlinx.coroutines.launch
 
-private val POLICIES = listOf("ALWAYS_LOCAL", "ALWAYS_EDGE", "ALWAYS_HYBRID")
+private val POLICIES = listOf("ALWAYS_CLOUD", "ALWAYS_EDGE", "ALWAYS_HYBRID")
 private const val DEFAULT_POLICY = "ALWAYS_EDGE"
 private val DATASETS = listOf(
     "gsm8k_test.jsonl" to "datasets/gsm8k_test.jsonl",
@@ -55,7 +51,6 @@ fun SetupScreen(
         Log.d("DEBUG_SETUP_SCREEN_READY", "SetupScreen ready")
     }
 
-    val scope = rememberCoroutineScope()
     var selectedPolicy by remember { mutableStateOf(DEFAULT_POLICY) }
     var selectedDataset by remember(selectedDatasetPath) { mutableStateOf(selectedDatasetPath) }
     var datasetStatus by remember(loadedRows) { mutableStateOf("Loaded dataset rows: $loadedRows") }
@@ -64,38 +59,8 @@ fun SetupScreen(
     var serverStatus by remember { mutableStateOf("") }
     var configSummary by remember { mutableStateOf("") }
     var isTestingServer by remember { mutableStateOf(false) }
-    var modelStatus by remember {
-        mutableStateOf(DummyLocalEngine.currentModelName?.let { "Local model: $it" } ?: "Local model: not selected")
-    }
-    var isModelLoading by remember { mutableStateOf(false) }
-    val modelPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) {
-            modelStatus = "Local model selection cancelled"
-            return@rememberLauncherForActivityResult
-        }
-
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }.onFailure {
-            Log.w("DEBUG_MODEL_PICKER", "Could not persist model URI permission", it)
-        }
-
-        isModelLoading = true
-        modelStatus = "Local model: copying and loading..."
-        scope.launch {
-            val result = DummyLocalEngine.loadModelFromUri(context.applicationContext, uri)
-            modelStatus = result.fold(
-                onSuccess = { "Local model loaded: $it" },
-                onFailure = { "Local model load failed: ${it.message}" }
-            )
-            isModelLoading = false
-        }
-    }
+    val scope = rememberCoroutineScope()
+    val modelStatus = "Cloud model: Gemini API"
 
     Column(
         modifier = modifier
@@ -109,7 +74,7 @@ fun SetupScreen(
         Text("Current Screen: Setup")
         Text(datasetStatus)
         Text("Router enabled: false")
-        Text("Available policies: ALWAYS_LOCAL, ALWAYS_EDGE, ALWAYS_HYBRID")
+        Text("Available policies: ALWAYS_CLOUD, ALWAYS_EDGE, ALWAYS_HYBRID")
 
         Spacer(Modifier.height(8.dp))
         Text("--- Setup Config ---", fontSize = 16.sp)
@@ -199,15 +164,6 @@ fun SetupScreen(
 
         Button(
             onClick = {
-                Log.d("DEBUG_BUTTON_CLICK", "Select Local Model")
-                modelPicker.launch(arrayOf("*/*"))
-            },
-            enabled = !isModelLoading,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (isModelLoading) "Loading Local Model..." else "Select Local GGUF Model") }
-
-        Button(
-            onClick = {
                 Log.d("DEBUG_BUTTON_CLICK", "Test Server")
                 if (isTestingServer) return@Button
                 isTestingServer = true
@@ -236,7 +192,7 @@ fun SetupScreen(
                 Log.d("DEBUG_BUTTON_CLICK", "Save Config")
                 configSummary = "policy=$selectedPolicy " +
                     "dataset=${selectedDataset.substringAfterLast("/")} " +
-                    "rows=$loadedRows model=${DummyLocalEngine.currentModelName ?: "N/A"} " +
+                    "rows=$loadedRows model=Gemini " +
                     "serverUrl=${serverUrl.trim()} apiKeySet=${apiKey.isNotBlank()}"
             },
             modifier = Modifier.fillMaxWidth()

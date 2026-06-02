@@ -34,7 +34,7 @@ However, this app currently focuses on collecting baseline data first.
 The current version supports three fixed execution policies:
 
 ```text
-ALWAYS_LOCAL
+ALWAYS_CLOUD
 ALWAYS_EDGE
 ALWAYS_HYBRID
 ````
