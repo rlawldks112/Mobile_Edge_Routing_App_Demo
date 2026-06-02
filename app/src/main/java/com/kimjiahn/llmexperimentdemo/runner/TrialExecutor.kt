@@ -6,10 +6,10 @@ import android.util.Log
 import com.kimjiahn.llmexperimentdemo.data.AnswerExtractor
 import com.kimjiahn.llmexperimentdemo.data.DatasetItem
 import com.kimjiahn.llmexperimentdemo.data.PromptBuilder
-import com.kimjiahn.llmexperimentdemo.inference.DummyHybridEngine
-import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
+import com.kimjiahn.llmexperimentdemo.inference.GeminiCloudLocalEngine
 import com.kimjiahn.llmexperimentdemo.inference.HttpEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.InferenceRequest
+import com.kimjiahn.llmexperimentdemo.inference.InferenceResult
 import com.kimjiahn.llmexperimentdemo.logging.TrialRecord
 import com.kimjiahn.llmexperimentdemo.logging.TrialRepository
 import com.kimjiahn.llmexperimentdemo.monitor.BatteryMonitor
@@ -45,12 +45,13 @@ object TrialExecutor {
             apiKey = config.apiKey,
             runId = config.sessionId
         )
+        val geminiLocalEngine = GeminiCloudLocalEngine()
 
         val inferenceResult = when (config.policy) {
-            ExecutionPolicy.ALWAYS_LOCAL -> DummyLocalEngine.generate(request)
+            ExecutionPolicy.ALWAYS_LOCAL -> geminiLocalEngine.generate(request)
             ExecutionPolicy.ALWAYS_EDGE -> edgeEngine.generate(request)
             ExecutionPolicy.ALWAYS_HYBRID ->
-                DummyHybridEngine(DummyLocalEngine, edgeEngine, config.confidenceThreshold).generate(request)
+                unsupportedHybridResult(request)
         }
         Log.d("DEBUG_INFERENCE_DONE", "queryId=${item.queryId} success=${inferenceResult.success} text=${inferenceResult.text}")
 
@@ -159,4 +160,23 @@ object TrialExecutor {
 
         return record
     }
+
+    private fun unsupportedHybridResult(request: InferenceRequest): InferenceResult =
+        InferenceResult(
+            text = null,
+            confidence = null,
+            success = false,
+            errorType = "UNSUPPORTED_POLICY: ALWAYS_HYBRID is disabled for the current Cloud vs Edge experiment scope.",
+            modelName = null,
+            localLatencyMs = 0L,
+            edgeClientLatencyMs = null,
+            serverLatencyMs = null,
+            inputTokens = null,
+            outputTokens = null,
+            fallbackUsed = false,
+            finalAnswerSource = "UNSUPPORTED",
+            requestId = request.queryId,
+            httpStatusCode = null,
+            serverTimingJson = null
+        )
 }
