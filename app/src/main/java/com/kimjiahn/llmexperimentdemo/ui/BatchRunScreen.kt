@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.kimjiahn.llmexperimentdemo.data.AnswerExtractor
 import com.kimjiahn.llmexperimentdemo.data.DatasetItem
 import com.kimjiahn.llmexperimentdemo.data.PromptBuilder
-import com.kimjiahn.llmexperimentdemo.inference.DummyHybridEngine
-import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
+import com.kimjiahn.llmexperimentdemo.inference.GeminiCloudLocalEngine
 import com.kimjiahn.llmexperimentdemo.inference.HttpEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.InferenceRequest
 import com.kimjiahn.llmexperimentdemo.inference.InferenceResult
@@ -112,14 +111,14 @@ fun BatchRunScreen(
         Text("Dataset: $selectedDatasetName")
         Text("Dataset rows loaded: $loadedRows")
         Text("Router enabled: false")
-        Text("Available policies: ALWAYS_LOCAL, ALWAYS_EDGE, ALWAYS_HYBRID")
+        Text("Available policies: ALWAYS_CLOUD, ALWAYS_EDGE, ALWAYS_HYBRID")
         Text("Server URL: ${serverUrl.ifBlank { "N/A" }}")
         Text("API key set: ${apiKey.isNotBlank()}")
 
         // Step 4: Single Dataset Query
         Spacer(Modifier.height(8.dp))
         Text("--- Step 4: Single Dataset Query ---", fontSize = 16.sp)
-        Text("Step 4: Local/edge inference ready")
+        Text("Step 4: Cloud/edge inference ready")
         Text("Selected policy: $selectedPolicy")
         Text("Query id: ${firstItem?.queryId ?: "N/A"}")
         Text("Question: ${firstItem?.question ?: "N/A"}")
@@ -153,12 +152,27 @@ fun BatchRunScreen(
                         apiKey = apiKey,
                         runId = "demo_session"
                     )
-                    val engine = when (selectedPolicy) {
-                        "ALWAYS_LOCAL" -> DummyLocalEngine
-                        "ALWAYS_EDGE" -> edgeEngine
-                        else -> DummyHybridEngine(DummyLocalEngine, edgeEngine, 0.6f)
+                    val result = when (selectedPolicy) {
+                        "ALWAYS_CLOUD" -> GeminiCloudLocalEngine().generate(request)
+                        "ALWAYS_EDGE" -> edgeEngine.generate(request)
+                        else -> InferenceResult(
+                            text = null,
+                            confidence = null,
+                            success = false,
+                            errorType = "UNSUPPORTED_POLICY: ALWAYS_HYBRID is disabled for the current Cloud vs Edge experiment scope.",
+                            modelName = null,
+                            localLatencyMs = 0L,
+                            edgeClientLatencyMs = null,
+                            serverLatencyMs = null,
+                            inputTokens = null,
+                            outputTokens = null,
+                            fallbackUsed = false,
+                            finalAnswerSource = "UNSUPPORTED",
+                            requestId = request.queryId,
+                            httpStatusCode = null,
+                            serverTimingJson = null
+                        )
                     }
-                    val result = engine.generate(request)
                     val extraction = AnswerExtractor.evaluate(firstItem, result.text)
                     val endMs = System.currentTimeMillis()
                     val afterSnap = BatteryMonitor.readFullDeviceSnapshot(context)
@@ -172,7 +186,7 @@ fun BatchRunScreen(
                     dummyResult = result
 
                     val selectedMode = when (selectedPolicy) {
-                        "ALWAYS_LOCAL" -> "LOCAL"
+                        "ALWAYS_CLOUD" -> "CLOUD"
                         "ALWAYS_EDGE" -> "EDGE"
                         else -> "HYBRID"
                     }
@@ -286,7 +300,7 @@ fun BatchRunScreen(
             Text("Confidence: ${result.confidence ?: "N/A"}")
             Text("Fallback used: ${result.fallbackUsed ?: "N/A"}")
             Text("Final answer source: ${result.finalAnswerSource ?: "N/A"}")
-            Text("Local latency ms: ${result.localLatencyMs ?: "N/A"}")
+            Text("Cloud latency ms: ${result.localLatencyMs ?: "N/A"}")
             Text("Edge client latency ms: ${result.edgeClientLatencyMs ?: "N/A"}")
             Text("Server latency ms: ${result.serverLatencyMs ?: "N/A"}")
             Text("Success: ${result.success}")
@@ -476,7 +490,7 @@ fun BatchRunScreen(
                 isFullTrialRunning = true
                 scope.launch {
                     val policy = when (selectedPolicy) {
-                        "ALWAYS_LOCAL" -> ExecutionPolicy.ALWAYS_LOCAL
+                        "ALWAYS_CLOUD" -> ExecutionPolicy.ALWAYS_CLOUD
                         "ALWAYS_EDGE" -> ExecutionPolicy.ALWAYS_EDGE
                         else -> ExecutionPolicy.ALWAYS_HYBRID
                     }
@@ -594,7 +608,7 @@ fun BatchRunScreen(
             onClick = {
                 if (batchRunState?.isRunning == true) return@Button
                 val policy = when (selectedPolicy) {
-                    "ALWAYS_LOCAL" -> ExecutionPolicy.ALWAYS_LOCAL
+                    "ALWAYS_CLOUD" -> ExecutionPolicy.ALWAYS_CLOUD
                     "ALWAYS_EDGE" -> ExecutionPolicy.ALWAYS_EDGE
                     else -> ExecutionPolicy.ALWAYS_HYBRID
                 }

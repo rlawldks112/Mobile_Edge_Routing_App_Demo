@@ -4,7 +4,7 @@
 
 현재 Android 앱은 **Mobile LLM inference 정책 실험용 데모 앱**입니다. 최종 battery-aware router는 아직 구현되어 있지 않고, 현재는 아래 세 정책의 baseline 데이터를 수집하는 구조입니다.
 
-- `ALWAYS_LOCAL`
+- `ALWAYS_CLOUD`
 - `ALWAYS_EDGE`
 - `ALWAYS_HYBRID`
 

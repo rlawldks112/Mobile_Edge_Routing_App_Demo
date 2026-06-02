@@ -37,7 +37,7 @@
 정책:
 
 - 기본 실행 정책은 `ALWAYS_EDGE`로 둔다.
-- 사용자는 `ALWAYS_LOCAL`, `ALWAYS_HYBRID`를 선택하지 않고 server only만 테스트한다.
+- 사용자는 `ALWAYS_CLOUD`, `ALWAYS_HYBRID`를 선택하지 않고 server only만 테스트한다.
 - local 관련 UI와 `DummyLocalEngine.kt`는 유지한다.
 - local native backend가 없을 때만 stub `LlamaNative`를 컴파일한다.
 - stub은 local 모델 로딩과 생성을 성공처럼 위장하지 않고 `LOCAL_BACKEND_UNAVAILABLE` 오류를 반환한다.
