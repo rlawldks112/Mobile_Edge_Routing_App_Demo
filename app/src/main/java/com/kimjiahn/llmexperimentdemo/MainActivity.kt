@@ -17,6 +17,8 @@ import com.kimjiahn.llmexperimentdemo.data.DatasetLoader
 import com.kimjiahn.llmexperimentdemo.inference.DummyLocalEngine
 import com.kimjiahn.llmexperimentdemo.ui.AppScreen
 import com.kimjiahn.llmexperimentdemo.ui.BatchRunScreen
+import com.kimjiahn.llmexperimentdemo.ui.DatasetDashboardDemoScreen
+import com.kimjiahn.llmexperimentdemo.ui.LiveQueryDemoScreen
 import com.kimjiahn.llmexperimentdemo.ui.SetupScreen
 import com.kimjiahn.llmexperimentdemo.ui.theme.LLMExperimentDemoTheme
 
@@ -64,8 +66,21 @@ class MainActivity : ComponentActivity() {
                                 apiKey = configuredApiKey
                                 currentScreen = AppScreen.BATCH_RUN
                             },
+                            onGoToLiveQueryDemo = { configuredServerUrl, configuredApiKey ->
+                                serverUrl = configuredServerUrl
+                                apiKey = configuredApiKey
+                                currentScreen = AppScreen.LIVE_QUERY_DEMO
+                            },
+                            onGoToDatasetDashboardDemo = { datasetPath, configuredServerUrl, configuredApiKey ->
+                                selectedPolicy = "BATTERY_RULE_ROUTER"
+                                selectedDatasetPath = datasetPath
+                                serverUrl = configuredServerUrl
+                                apiKey = configuredApiKey
+                                currentScreen = AppScreen.DATASET_DASHBOARD_DEMO
+                            },
                             modifier = Modifier.padding(innerPadding)
                         )
+
                         AppScreen.BATCH_RUN -> BatchRunScreen(
                             context = this@MainActivity,
                             selectedPolicy = selectedPolicy,
@@ -76,6 +91,22 @@ class MainActivity : ComponentActivity() {
                             items = items,
                             serverUrl = serverUrl,
                             apiKey = apiKey,
+                            onBackToSetup = {
+                                currentScreen = AppScreen.SETUP
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+
+                        AppScreen.LIVE_QUERY_DEMO -> LiveQueryDemoScreen(
+                            onBackToSetup = {
+                                currentScreen = AppScreen.SETUP
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+
+                        AppScreen.DATASET_DASHBOARD_DEMO -> DatasetDashboardDemoScreen(
+                            loadedRows = loadedRows,
+                            selectedDatasetName = selectedDatasetPath.substringAfterLast("/"),
                             onBackToSetup = {
                                 currentScreen = AppScreen.SETUP
                             },

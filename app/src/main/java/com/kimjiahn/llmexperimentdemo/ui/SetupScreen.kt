@@ -45,6 +45,8 @@ fun SetupScreen(
     initialApiKey: String,
     onDatasetSelected: (String) -> Unit,
     onGoToBatchRun: (policy: String, datasetPath: String, serverUrl: String, apiKey: String) -> Unit,
+    onGoToLiveQueryDemo: (serverUrl: String, apiKey: String) -> Unit,
+    onGoToDatasetDashboardDemo: (datasetPath: String, serverUrl: String, apiKey: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
@@ -73,7 +75,7 @@ fun SetupScreen(
         Text("Step 3: UI skeleton ready")
         Text("Current Screen: Setup")
         Text(datasetStatus)
-        Text("Router enabled: false")
+        Text("Router enabled: true")
         Text("Available policies: ALWAYS_CLOUD, ALWAYS_EDGE, ALWAYS_HYBRID")
 
         Spacer(Modifier.height(8.dp))
@@ -206,6 +208,24 @@ fun SetupScreen(
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Go to Batch Run") }
+
+        Button(
+            onClick = {
+                Log.d("DEBUG_BUTTON_CLICK", "Live Query Demo")
+                Log.d("DEBUG_SCREEN_CHANGE", "SETUP_TO_LIVE_QUERY_DEMO")
+                onGoToLiveQueryDemo(serverUrl.trim(), apiKey.trim())
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Live Query Demo") }
+
+        Button(
+            onClick = {
+                Log.d("DEBUG_BUTTON_CLICK", "Dataset Dashboard Demo")
+                Log.d("DEBUG_SCREEN_CHANGE", "SETUP_TO_DATASET_DASHBOARD_DEMO")
+                onGoToDatasetDashboardDemo(selectedDataset, serverUrl.trim(), apiKey.trim())
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Dataset Dashboard Demo") }
 
         if (serverStatus.isNotEmpty()) {
             Text("Server: $serverStatus")
