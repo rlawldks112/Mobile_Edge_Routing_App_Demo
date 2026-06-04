@@ -93,14 +93,15 @@ class GeminiCloudLocalEngine(
                         ?.optNullableString("text")
                         ?.trim()
 
-                    if (text.isNullOrBlank()) {
-                        return@withContext failedResult(
-                            request = request,
-                            startMs = startMs,
-                            errorType = "MISSING_GEMINI_TEXT",
-                            httpStatusCode = response.code
-                        )
-                    }
+                    val usageMetadata = json.optJSONObject("usageMetadata")
+
+                    val inputTokens = usageMetadata
+                        ?.optInt("promptTokenCount", -1)
+                        ?.takeIf { it >= 0 }
+
+                    val outputTokens = usageMetadata
+                        ?.optInt("candidatesTokenCount", -1)
+                        ?.takeIf { it >= 0 }
 
                     InferenceResult(
                         text = text,
@@ -111,14 +112,16 @@ class GeminiCloudLocalEngine(
                         localLatencyMs = System.currentTimeMillis() - startMs,
                         edgeClientLatencyMs = null,
                         serverLatencyMs = null,
-                        inputTokens = null,
-                        outputTokens = null,
+                        inputTokens = inputTokens,
+                        outputTokens = outputTokens,
                         fallbackUsed = false,
                         finalAnswerSource = "CLOUD",
                         requestId = request.queryId,
                         httpStatusCode = response.code,
-                        serverTimingJson = null
+                        serverTimingJson = usageMetadata?.toString()
                     )
+
+
                 }
             } catch (e: Exception) {
                 failedResult(

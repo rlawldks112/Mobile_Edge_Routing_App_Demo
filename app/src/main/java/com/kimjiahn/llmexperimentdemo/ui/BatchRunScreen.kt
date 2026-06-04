@@ -40,7 +40,6 @@ import com.kimjiahn.llmexperimentdemo.monitor.NetworkSnapshot
 import com.kimjiahn.llmexperimentdemo.monitor.TrafficMonitor
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunConfig
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunState
-import com.kimjiahn.llmexperimentdemo.BuildConfig
 import com.kimjiahn.llmexperimentdemo.runner.BatchRunner
 import com.kimjiahn.llmexperimentdemo.runner.ExecutionPolicy
 import com.kimjiahn.llmexperimentdemo.runner.TrialExecutionConfig
@@ -96,8 +95,6 @@ fun BatchRunScreen(
     var batchRunState by remember { mutableStateOf<BatchRunState?>(null) }
     var partialCsvPath by remember { mutableStateOf<String?>(null) }
     var partialCsvRows by remember { mutableStateOf<Int?>(null) }
-    // Hybrid debug
-    var hybridDebugMode by remember { mutableStateOf("real") }
 
     Column(
         modifier = modifier
@@ -180,8 +177,8 @@ fun BatchRunScreen(
                     Log.d(
                         "DEBUG_DUMMY_RESULT",
                         "queryId=${firstItem.queryId} text=${result.text} " +
-                        "confidence=${result.confidence} source=${result.finalAnswerSource} " +
-                        "fallback=${result.fallbackUsed}"
+                                "confidence=${result.confidence} source=${result.finalAnswerSource} " +
+                                "fallback=${result.fallbackUsed}"
                     )
                     dummyResult = result
 
@@ -499,7 +496,7 @@ fun BatchRunScreen(
                         sessionId = "demo_session",
                         policy = policy,
                         confidenceThreshold = 0.6f,
-                        maxTokens = 256,
+                        maxTokens = 128,
                         temperature = 0.0f,
                         appVersion = "demo",
                         serverUrl = serverUrl,
@@ -543,89 +540,28 @@ fun BatchRunScreen(
         Text("Partial CSV path: ${partialCsvPath ?: "N/A"}")
         Text("Partial CSV rows: ${partialCsvRows ?: "N/A"}")
 
-        // ── Hybrid Debug Control (DEBUG builds only, ALWAYS_HYBRID only) ──
-        if (selectedPolicy == "ALWAYS_HYBRID") {
-            Spacer(Modifier.height(8.dp))
-            Text("--- Hybrid Debug Control (DEBUG only) ---", fontSize = 16.sp)
-            Text("Current debug mode: $hybridDebugMode")
-            Text("debugFakeConfidence: ${DummyLocalEngine.debugFakeConfidence ?: "null (real)"}")
-
-            Button(
-                onClick = {
-                    DummyLocalEngine.debugFakeConfidence = null
-                    hybridDebugMode = "real"
-                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_DISABLED",
-                        "Hybrid debug disabled — real behavior active")
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = if (hybridDebugMode == "real") "[SELECTED] Real behavior" else "Real behavior",
-                    fontSize = 12.sp
-                )
-            }
-
-            Button(
-                onClick = {
-                    DummyLocalEngine.debugFakeConfidence = 1.0f
-                    hybridDebugMode = "force_local_success"
-                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_ENABLED",
-                        "Hybrid debug enabled — fakeConfidence=1.0 (no fallback)")
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = if (hybridDebugMode == "force_local_success")
-                        "[SELECTED] Force local success (confidence=1.0)"
-                    else "Force local success (confidence=1.0)",
-                    fontSize = 12.sp
-                )
-            }
-
-            Button(
-                onClick = {
-                    DummyLocalEngine.debugFakeConfidence = 0.3f
-                    hybridDebugMode = "force_fallback"
-                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_ENABLED",
-                        "Hybrid debug enabled — fakeConfidence=0.3 (fallback to Edge)")
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = if (hybridDebugMode == "force_fallback")
-                        "[SELECTED] Force fallback (confidence=0.3)"
-                    else "Force fallback (confidence=0.3)",
-                    fontSize = 12.sp
-                )
-            }
-        }
-
         // ── Batch Actions ───────────────────────────────────────────────
         Spacer(Modifier.height(8.dp))
         Text("--- Batch Actions ---", fontSize = 16.sp)
 
         Button(
             onClick = {
+                Log.d("DEBUG_BATCH_START", "Start Batch clicked policy=$selectedPolicy items=${items.size}")
                 if (batchRunState?.isRunning == true) return@Button
                 val policy = when (selectedPolicy) {
                     "ALWAYS_CLOUD" -> ExecutionPolicy.ALWAYS_CLOUD
                     "ALWAYS_EDGE" -> ExecutionPolicy.ALWAYS_EDGE
                     else -> ExecutionPolicy.ALWAYS_HYBRID
                 }
-                // TODO: Remove or replace sanity cap before full profiling experiment.
-                val sanityCap = BuildConfig.DEBUG
-                val effectiveNumQueries = if (sanityCap) minOf(items.size, 5) else items.size
-                Log.d("DEBUG_BATCH_START",
-                    "policy=$policy totalItems=${items.size} effectiveNumQueries=$effectiveNumQueries sanityCapEnabled=$sanityCap")
                 val config = BatchRunConfig(
                     experimentId = "demo_experiment",
                     sessionId = "demo_session",
                     datasetName = selectedDatasetName,
                     policy = policy,
                     confidenceThreshold = 0.6f,
-                    maxTokens = 256,
+                    maxTokens = 128,
                     temperature = 0.0f,
-                    numQueries = effectiveNumQueries,
+                    numQueries = items.size,
                     appVersion = "demo",
                     serverUrl = serverUrl,
                     apiKey = apiKey

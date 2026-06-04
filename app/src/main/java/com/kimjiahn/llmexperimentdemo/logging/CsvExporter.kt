@@ -2,6 +2,7 @@ package com.kimjiahn.llmexperimentdemo.logging
 
 import android.content.Context
 import android.util.Log
+import android.os.Environment
 import java.io.File
 
 data class CsvExportResult(
@@ -52,9 +53,19 @@ object CsvExporter {
         }
 
         return try {
-            val timestamp = System.currentTimeMillis()
+            val timestamp = java.text.SimpleDateFormat(
+                "yyyyMMdd_HHmmss",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date())
             val fileName = "${filePrefix}_$timestamp.csv"
-            val file = File(context.filesDir, fileName)
+            val exportDir = File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                "llm_experiment_results"
+            ).apply {
+                mkdirs()
+            }
+
+            val file = File(exportDir, fileName)
 
             val sb = StringBuilder()
             sb.append(HEADER).append("\n")

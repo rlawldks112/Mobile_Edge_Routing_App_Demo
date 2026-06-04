@@ -5,7 +5,6 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
-import com.kimjiahn.llmexperimentdemo.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,11 +36,6 @@ object DummyLocalEngine : InferenceEngine {
     val isModelLoaded: Boolean
         get() = loadedModelPath != null
 
-    // Debug only: forces generate() to return a fake local success with this confidence value.
-    // null = real behavior. Only active in BuildConfig.DEBUG builds.
-    @Volatile
-    var debugFakeConfidence: Float? = null
-
     suspend fun loadModelFromUri(context: Context, uri: Uri): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -67,27 +61,6 @@ object DummyLocalEngine : InferenceEngine {
             val startMs = System.currentTimeMillis()
             Log.d(TAG, "Local llama.cpp inference start queryId=${request.queryId}")
 
-            if (BuildConfig.DEBUG) {
-                debugFakeConfidence?.let { fakeConf ->
-                    Log.d("DEBUG_HYBRID_FAKE_LOCAL_RESULT",
-                        "queryId=${request.queryId} fakeConfidence=$fakeConf")
-                    return@withContext InferenceResult(
-                        text = "[DEBUG_LOCAL] fake response for ${request.queryId}",
-                        confidence = fakeConf,
-                        success = true,
-                        errorType = null,
-                        modelName = "debug_fake_model",
-                        localLatencyMs = System.currentTimeMillis() - startMs,
-                        edgeClientLatencyMs = null,
-                        serverLatencyMs = null,
-                        inputTokens = null,
-                        outputTokens = null,
-                        fallbackUsed = false,
-                        finalAnswerSource = "LOCAL"
-                    )
-                }
-            }
-
             mutex.withLock {
                 val modelName = loadedModelName
                 if (loadedModelPath == null || modelName == null) {
@@ -105,38 +78,27 @@ object DummyLocalEngine : InferenceEngine {
                         temperature = request.temperature
                     )
                 }.fold(
-                    onSuccess = { rawText ->
+                    onSuccess = { text ->
                         val latencyMs = System.currentTimeMillis() - startMs
-                        when {
-                            rawText.startsWith("ERROR:") -> {
-                                Log.e("LLAMA_LOCAL_GENERATION_ERROR",
-                                    "queryId=${request.queryId} error=$rawText latencyMs=$latencyMs")
-                                failureResult(startMs, "LOCAL_GENERATION_FAILED", rawText)
-                            }
-                            rawText.isBlank() -> {
-                                Log.w("LLAMA_LOCAL_GENERATION_EMPTY",
-                                    "queryId=${request.queryId} blank response latencyMs=$latencyMs")
-                                failureResult(startMs, "LOCAL_EMPTY_RESPONSE", "empty response from native generate")
-                            }
-                            else -> {
-                                val trimmed = rawText.trim()
-                                val conf = computeConfidenceV0(trimmed, request.queryId, latencyMs)
-                                Log.d(TAG, "Local llama.cpp inference done queryId=${request.queryId} latencyMs=$latencyMs conf=$conf")
-                                InferenceResult(
-                                    text = trimmed,
-                                    confidence = conf,
-                                    success = true,
-                                    errorType = null,
-                                    modelName = modelName,
-                                    localLatencyMs = latencyMs,
-                                    edgeClientLatencyMs = null,
-                                    serverLatencyMs = null,
-                                    inputTokens = null,
-                                    outputTokens = null,
-                                    fallbackUsed = false,
-                                    finalAnswerSource = "LOCAL"
-                                )
-                            }
+                        if (text.startsWith("ERROR:")) {
+                            Log.e(TAG, "llama.cpp generation failed: $text")
+                            failureResult(startMs, "LOCAL_GENERATION_FAILED", text)
+                        } else {
+                            Log.d(TAG, "Local llama.cpp inference done queryId=${request.queryId} latencyMs=$latencyMs")
+                            InferenceResult(
+                                text = text.trim(),
+                                confidence = 1.0f,
+                                success = true,
+                                errorType = null,
+                                modelName = modelName,
+                                localLatencyMs = latencyMs,
+                                edgeClientLatencyMs = null,
+                                serverLatencyMs = null,
+                                inputTokens = null,
+                                outputTokens = null,
+                                fallbackUsed = false,
+                                finalAnswerSource = "LOCAL"
+                            )
                         }
                     },
                     onFailure = { error ->
@@ -294,55 +256,6 @@ object DummyLocalEngine : InferenceEngine {
             fallbackUsed = false,
             finalAnswerSource = "LOCAL"
         )
-
-    // ── Confidence v0 ──────────────────────────────────────────────────────────
-    // Heuristic confidence for Hybrid fallback decisions.
-    // NOT logprob-based — output-text analysis only.
-    // Returns Float in [0.35, 0.85] based on response quality signals.
-    // DummyHybridEngine uses threshold 0.6: conf < 0.6 → fallback to Edge.
-    private fun computeConfidenceV0(text: String, queryId: String, latencyMs: Long): Float {
-        val preview = if (text.length > 60) text.substring(0, 60) + "..." else text
-        val conf: Float
-        val reason: String
-        when {
-            hasMmluAnswer(text)      -> { conf = 0.85f; reason = "mmlu_answer_detected" }
-            hasNumericAnswer(text)   -> { conf = 0.85f; reason = "numeric_answer_detected" }
-            text.length < 5          -> { conf = 0.35f; reason = "too_short len=${text.length}" }
-            hasHighRepetition(text)  -> { conf = 0.40f; reason = "high_repetition" }
-            else                     -> { conf = 0.75f; reason = "normal_response" }
-        }
-        Log.d("LLAMA_LOCAL_CONFIDENCE",
-            "queryId=$queryId conf=$conf reason=$reason len=${text.length} latencyMs=${latencyMs}ms preview=$preview")
-        if (conf >= 0.6f) {
-            Log.d("LLAMA_LOCAL_CONFIDENCE_OK",
-                "queryId=$queryId conf=$conf reason=$reason")
-        } else {
-            Log.w("LLAMA_LOCAL_CONFIDENCE_LOW",
-                "queryId=$queryId conf=$conf reason=$reason — will trigger Edge fallback")
-        }
-        return conf
-    }
-
-    // Standalone A/B/C/D token — typical MMLU format answer
-    private fun hasMmluAnswer(text: String): Boolean =
-        Regex("""(?i)\b([ABCD])\b""").containsMatchIn(text)
-
-    // Any digit sequence — numeric answer signal (GSM8K, arithmetic, etc.)
-    private fun hasNumericAnswer(text: String): Boolean =
-        Regex("""\d+""").containsMatchIn(text)
-
-    // Any 4-char n-gram appearing 6+ times → degenerate repetitive output
-    private fun hasHighRepetition(text: String): Boolean {
-        if (text.length < 20) return false
-        val counts = mutableMapOf<String, Int>()
-        for (i in 0..text.length - 4) {
-            val ng = text.substring(i, i + 4)
-            val cnt = (counts[ng] ?: 0) + 1
-            counts[ng] = cnt
-            if (cnt >= 6) return true
-        }
-        return false
-    }
 
     private data class DocumentMetadata(
         val displayName: String?,

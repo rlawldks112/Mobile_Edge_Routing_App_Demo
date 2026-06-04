@@ -175,11 +175,11 @@ fun SetupScreen(
                     )
                     serverStatus = if (result.success) {
                         "reachable health=${result.healthStatus ?: "N/A"} " +
-                            "model=${result.modelId ?: "N/A"} status=${result.modelStatus ?: "N/A"} " +
-                            "loaded=${result.modelLoaded ?: "N/A"} latency=${result.latencyMs}ms"
+                                "model=${result.modelId ?: "N/A"} status=${result.modelStatus ?: "N/A"} " +
+                                "loaded=${result.modelLoaded ?: "N/A"} latency=${result.latencyMs}ms"
                     } else {
                         "failed error=${result.errorType ?: "UNKNOWN_ERROR"} " +
-                            "message=${result.errorMessage ?: "N/A"} latency=${result.latencyMs}ms"
+                                "message=${result.errorMessage ?: "N/A"} latency=${result.latencyMs}ms"
                     }
                     isTestingServer = false
                 }
@@ -191,9 +191,9 @@ fun SetupScreen(
             onClick = {
                 Log.d("DEBUG_BUTTON_CLICK", "Save Config")
                 configSummary = "policy=$selectedPolicy " +
-                    "dataset=${selectedDataset.substringAfterLast("/")} " +
-                    "rows=$loadedRows model=Gemini " +
-                    "serverUrl=${serverUrl.trim()} apiKeySet=${apiKey.isNotBlank()}"
+                        "dataset=${selectedDataset.substringAfterLast("/")} " +
+                        "rows=$loadedRows model=Gemini " +
+                        "serverUrl=${serverUrl.trim()} apiKeySet=${apiKey.isNotBlank()}"
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save Config") }
