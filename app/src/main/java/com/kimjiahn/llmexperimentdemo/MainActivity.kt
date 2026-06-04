@@ -98,6 +98,9 @@ class MainActivity : ComponentActivity() {
                         )
 
                         AppScreen.LIVE_QUERY_DEMO -> LiveQueryDemoScreen(
+                            context = this@MainActivity,
+                            serverUrl = serverUrl,
+                            apiKey = apiKey,
                             onBackToSetup = {
                                 currentScreen = AppScreen.SETUP
                             },
