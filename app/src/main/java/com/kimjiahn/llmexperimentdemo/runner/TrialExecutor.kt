@@ -47,12 +47,42 @@ object TrialExecutor {
         )
         val geminiCloudEngine = GeminiCloudLocalEngine()
 
+        val queryFeatures =
+            if (config.policy == ExecutionPolicy.BATTERY_RULE_ROUTER) {
+                QueryFeatureExtractor.extract(prompt)
+            } else {
+                null
+            }
+
+        val routerDecision =
+            if (config.policy == ExecutionPolicy.BATTERY_RULE_ROUTER && queryFeatures != null) {
+                BatteryRuleRouter.decide(
+                    batteryPercent = beforeSnap.batteryPercent,
+                    queryFeatures = queryFeatures,
+                    networkLatencyMs = null
+                )
+            } else {
+                null
+            }
+
+        Log.d("DEBUG_ROUTER_DECISION", "queryId=${item.queryId} decision=${routerDecision?.reason}")
+
         val inferenceResult = when (config.policy) {
             ExecutionPolicy.ALWAYS_CLOUD -> geminiCloudEngine.generate(request)
+
             ExecutionPolicy.ALWAYS_EDGE -> edgeEngine.generate(request)
-            ExecutionPolicy.ALWAYS_HYBRID ->
-                unsupportedHybridResult(request)
+
+            ExecutionPolicy.ALWAYS_HYBRID -> unsupportedHybridResult(request)
+
+            ExecutionPolicy.BATTERY_RULE_ROUTER -> {
+                when (routerDecision?.target) {
+                    RouterTarget.CLOUD -> geminiCloudEngine.generate(request)
+                    RouterTarget.EDGE -> edgeEngine.generate(request)
+                    null -> edgeEngine.generate(request)
+                }
+            }
         }
+
         Log.d("DEBUG_INFERENCE_DONE", "queryId=${item.queryId} success=${inferenceResult.success} text=${inferenceResult.text}")
 
         val afterSnap = BatteryMonitor.readFullDeviceSnapshot(context)
@@ -93,6 +123,7 @@ object TrialExecutor {
             ExecutionPolicy.ALWAYS_CLOUD -> "CLOUD"
             ExecutionPolicy.ALWAYS_EDGE -> "EDGE"
             ExecutionPolicy.ALWAYS_HYBRID -> "HYBRID"
+            ExecutionPolicy.BATTERY_RULE_ROUTER -> routerDecision?.target?.name ?: "UNKNOWN"
         }
 
         val record = TrialRecord(
@@ -107,7 +138,7 @@ object TrialExecutor {
             inputTokens = inferenceResult.inputTokens,
             outputTokens = inferenceResult.outputTokens,
             httpStatusCode = inferenceResult.httpStatusCode,
-            serverTimingJson = inferenceResult.serverTimingJson,
+            serverTimingJson = routerDecision?.reason ?: inferenceResult.serverTimingJson,
             queryOrder = queryOrder,
             queryId = item.queryId,
             dataset = item.dataset,
@@ -117,8 +148,8 @@ object TrialExecutor {
             responseText = inferenceResult.text,
             extractedAnswer = extraction.extractedAnswer,
             isCorrect = extraction.isCorrect,
-            confidence = inferenceResult.confidence,
-            confidenceThreshold = config.confidenceThreshold,
+            confidence = routerDecision?.featureScore?.toFloat() ?: inferenceResult.confidence,
+            confidenceThreshold = routerDecision?.featureThreshold?.toFloat() ?: config.confidenceThreshold,
             fallbackUsed = inferenceResult.fallbackUsed,
             success = inferenceResult.success,
             errorType = inferenceResult.errorType,
