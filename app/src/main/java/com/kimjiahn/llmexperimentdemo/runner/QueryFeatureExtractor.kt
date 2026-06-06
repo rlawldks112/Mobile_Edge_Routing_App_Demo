@@ -1,43 +1,35 @@
 package com.kimjiahn.llmexperimentdemo.runner
 
 data class QueryFeatures(
-    val score: Double,
-    val charCount: Int,
-    val wordCount: Int,
-    val numberCount: Int,
-    val hasMathSymbol: Boolean,
-    val hasMultipleChoicePattern: Boolean
+    val questionText: String,
+    val questionLen: Int
 )
 
 object QueryFeatureExtractor {
-    fun extract(query: String): QueryFeatures {
-        val charCount = query.length
-        val wordCount = query
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() }
-            .size
-
-        val numberCount = Regex("\\d+").findAll(query).count()
-        val hasMathSymbol = Regex("[+\\-*/=<>]").containsMatchIn(query)
-        val hasMultipleChoicePattern =
-            query.contains("A.") ||
-            query.contains("B.") ||
-            query.contains("C.") ||
-            query.contains("D.")
-
-        var score = 0.0
-        score += (wordCount / 80.0).coerceAtMost(0.4)
-        score += (numberCount * 0.08).coerceAtMost(0.25)
-        if (hasMathSymbol) score += 0.2
-        if (hasMultipleChoicePattern) score += 0.15
-
+    fun extract(prompt: String): QueryFeatures {
+        val questionText = extractQuestionText(prompt)
         return QueryFeatures(
-            score = score.coerceIn(0.0, 1.0),
-            charCount = charCount,
-            wordCount = wordCount,
-            numberCount = numberCount,
-            hasMathSymbol = hasMathSymbol,
-            hasMultipleChoicePattern = hasMultipleChoicePattern
+            questionText = questionText,
+            questionLen = questionText.length
         )
+    }
+
+    fun extractQuestionText(prompt: String): String {
+        var text = prompt.replace("\r\n", "\n")
+
+        if (text.contains("Question:")) {
+            text = text.substringAfter("Question:")
+        }
+        if (text.contains("Choices:")) {
+            text = text.substringBefore("Choices:")
+        }
+        if (text.contains("Final answer:")) {
+            text = text.substringBefore("Final answer:")
+        }
+        if (text.contains("Answer:")) {
+            text = text.substringBefore("Answer:")
+        }
+
+        return text.trim()
     }
 }

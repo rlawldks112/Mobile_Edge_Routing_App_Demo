@@ -1,12 +1,10 @@
 package com.kimjiahn.llmexperimentdemo.runner
 
 data class RouterConfig(
-    val highBatteryThreshold: Float = 70f,
-    val lowBatteryThreshold: Float = 30f,
+    val performanceBatteryThreshold: Float = 70f,
+    val powerSavingBatteryThreshold: Float = 15f,
 
-    val highBatteryCloudFeatureThreshold: Double = 0.75,
-    val midBatteryCloudFeatureThreshold: Double = 0.60,
-    val lowBatteryCloudFeatureThreshold: Double = 0.90,
-
-    val goodNetworkLatencyMs: Long = 1000L
+    val performanceMmluCloudQuestionLenThreshold: Int = 92,
+    val performanceGsm8kCloudQuestionLenThreshold: Int = 367,
+    val powerSavingGsm8kCloudQuestionLenThreshold: Int = 234
 )

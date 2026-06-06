@@ -91,8 +91,8 @@ fun LiveQueryDemoScreen(
 
                         val decision = BatteryRuleRouter.decide(
                             batteryPercent = beforeSnap.batteryPercent,
-                            queryFeatures = features,
-                            networkLatencyMs = null
+                            dataset = "live_query",
+                            queryFeatures = features
                         )
 
                         Log.d("DEBUG_LIVE_ROUTER", decision.reason)
@@ -121,10 +121,10 @@ fun LiveQueryDemoScreen(
                         val latencyMs = endMs - startMs
 
                         routingInfo = buildString {
-                            appendLine("Battery: ${beforeSnap.batteryPercent ?: "N/A"}% -> ${decision.ruleName}")
-                            appendLine("Feature score: ${"%.2f".format(decision.featureScore)}")
-                            appendLine("Threshold: ${"%.2f".format(decision.featureThreshold)}")
-                            appendLine("Network: ${if (decision.networkGood) "Good/Unknown" else "Poor"}")
+                            appendLine("Battery: ${beforeSnap.batteryPercent ?: "N/A"}% -> ${decision.mode}")
+                            appendLine("Dataset: ${decision.normalizedDataset}")
+                            appendLine("Question length: ${decision.questionLen}")
+                            appendLine("Threshold: ${decision.appliedThreshold ?: "N/A"}")
                             appendLine("Selected target: ${decision.target}")
                             appendLine("Latency: ${latencyMs}ms")
                             appendLine("Reason: ${decision.reason}")

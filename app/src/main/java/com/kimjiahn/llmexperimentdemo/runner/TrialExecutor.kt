@@ -58,8 +58,8 @@ object TrialExecutor {
             if (config.policy == ExecutionPolicy.BATTERY_RULE_ROUTER && queryFeatures != null) {
                 BatteryRuleRouter.decide(
                     batteryPercent = beforeSnap.batteryPercent,
-                    queryFeatures = queryFeatures,
-                    networkLatencyMs = null
+                    dataset = item.dataset,
+                    queryFeatures = queryFeatures
                 )
             } else {
                 null
@@ -148,8 +148,8 @@ object TrialExecutor {
             responseText = inferenceResult.text,
             extractedAnswer = extraction.extractedAnswer,
             isCorrect = extraction.isCorrect,
-            confidence = routerDecision?.featureScore?.toFloat() ?: inferenceResult.confidence,
-            confidenceThreshold = routerDecision?.featureThreshold?.toFloat() ?: config.confidenceThreshold,
+            confidence = routerDecision?.questionLen?.toFloat() ?: inferenceResult.confidence,
+            confidenceThreshold = routerDecision?.appliedThreshold?.toFloat() ?: config.confidenceThreshold,    
             fallbackUsed = inferenceResult.fallbackUsed,
             success = inferenceResult.success,
             errorType = inferenceResult.errorType,
