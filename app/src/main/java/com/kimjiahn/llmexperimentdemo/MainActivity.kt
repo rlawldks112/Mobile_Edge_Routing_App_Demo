@@ -108,8 +108,12 @@ class MainActivity : ComponentActivity() {
                         )
 
                         AppScreen.DATASET_DASHBOARD_DEMO -> DatasetDashboardDemoScreen(
+                            context = this@MainActivity,
+                            items = items,
                             loadedRows = loadedRows,
                             selectedDatasetName = selectedDatasetPath.substringAfterLast("/"),
+                            serverUrl = serverUrl,
+                            apiKey = apiKey,
                             onBackToSetup = {
                                 currentScreen = AppScreen.SETUP
                             },
