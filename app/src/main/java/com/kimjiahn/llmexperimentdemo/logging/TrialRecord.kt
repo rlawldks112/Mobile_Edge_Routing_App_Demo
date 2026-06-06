@@ -14,6 +14,11 @@ data class TrialRecord(
     val httpStatusCode: Int? = null,
     val serverTimingJson: String? = null,
 
+    val routerMode: String? = null,
+    val routerSelectedBackend: String? = null,
+    val routerQuestionLen: Int? = null,
+    val routerRuleReason: String? = null,
+
     val queryOrder: Int,
     val queryId: String,
     val dataset: String,

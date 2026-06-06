@@ -17,6 +17,7 @@ object CsvExporter {
     private val HEADER = listOf(
         "experiment_id", "session_id", "trial_id", "policy", "selected_mode", "final_answer_source",
         "edge_request_id", "server_model", "input_tokens", "output_tokens", "http_status_code", "server_timing_json",
+        "router_mode", "router_selected_backend", "router_question_len", "router_rule_reason",
         "query_order", "query_id", "dataset", "task_type", "prompt", "gold_answer",
         "response_text", "extracted_answer", "is_correct",
         "confidence", "confidence_threshold", "fallback_used",
@@ -107,6 +108,10 @@ object CsvExporter {
             record.outputTokens?.toString() ?: "",
             record.httpStatusCode?.toString() ?: "",
             record.serverTimingJson ?: "",
+            record.routerMode ?: "",
+            record.routerSelectedBackend ?: "",
+            record.routerQuestionLen?.toString() ?: "",
+            record.routerRuleReason ?: "",
             record.queryOrder.toString(),
             record.queryId,
             record.dataset,
