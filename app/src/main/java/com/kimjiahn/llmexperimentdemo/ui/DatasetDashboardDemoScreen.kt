@@ -132,8 +132,8 @@ fun DatasetDashboardDemoScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Dataset Dashboard Demo", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("100-query router visualization for demo video", fontSize = 14.sp)
+                Text("Dataset Dashboard", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("100-query router visualization for video", fontSize = 14.sp)
                 Text("Dataset: $selectedDatasetName · Loaded: $loadedRows", fontSize = 13.sp)
             }
 
