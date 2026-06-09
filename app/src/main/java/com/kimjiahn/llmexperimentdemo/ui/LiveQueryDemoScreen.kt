@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -28,6 +29,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjiahn.llmexperimentdemo.inference.GeminiCloudLocalEngine
@@ -35,15 +39,17 @@ import com.kimjiahn.llmexperimentdemo.inference.HttpEdgeEngine
 import com.kimjiahn.llmexperimentdemo.inference.InferenceRequest
 import com.kimjiahn.llmexperimentdemo.monitor.BatteryMonitor
 import com.kimjiahn.llmexperimentdemo.runner.BatteryRuleRouter
+import com.kimjiahn.llmexperimentdemo.runner.LiveQueryDatasetDetector
 import com.kimjiahn.llmexperimentdemo.runner.QueryFeatureExtractor
 import com.kimjiahn.llmexperimentdemo.runner.RouterTarget
-import com.kimjiahn.llmexperimentdemo.runner.LiveQueryDatasetDetector
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(
     val role: String,
     val text: String,
-    val routingInfo: String? = null
+    val routingMode: String? = null,
+    val routingBackend: String? = null,
+    val latencyMs: Long? = null
 )
 
 @Composable
@@ -60,6 +66,8 @@ fun LiveQueryDemoScreen(
     val messages = remember { mutableStateListOf<ChatMessage>() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(messages.size, isRunning) {
         val lastIndex = messages.size + if (isRunning) 1 else 0
@@ -145,6 +153,9 @@ fun LiveQueryDemoScreen(
                     val userQuery = queryText.trim()
                     if (userQuery.isBlank()) return@Button
 
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+
                     messages.add(ChatMessage(role = "User", text = userQuery))
                     queryText = ""
                     isRunning = true
@@ -178,6 +189,7 @@ fun LiveQueryDemoScreen(
                                 apiKey = apiKey,
                                 runId = "live_query_demo"
                             )
+
                             val cloudEngine = GeminiCloudLocalEngine()
 
                             val result = when (decision.target) {
@@ -193,15 +205,13 @@ fun LiveQueryDemoScreen(
                                 "Inference failed: ${result.errorType ?: "UNKNOWN_ERROR"}"
                             }
 
-                            val routeInfo =
-                                "${decision.target} · ${decision.mode} · dataset=${datasetDetection.dataset} · " +
-                                        "qLen=${decision.questionLen} · ${latencyMs}ms · ${datasetDetection.reason}"
-
                             messages.add(
                                 ChatMessage(
                                     role = "Assistant",
                                     text = answerText,
-                                    routingInfo = routeInfo
+                                    routingMode = decision.mode.name,
+                                    routingBackend = decision.target.name,
+                                    latencyMs = latencyMs
                                 )
                             )
                         } catch (e: Exception) {
@@ -209,8 +219,7 @@ fun LiveQueryDemoScreen(
                             messages.add(
                                 ChatMessage(
                                     role = "Assistant",
-                                    text = "Error: ${e.message ?: "UNKNOWN_ERROR"}",
-                                    routingInfo = "Routing failed"
+                                    text = "Error: ${e.message ?: "UNKNOWN_ERROR"}"
                                 )
                             )
                         } finally {
@@ -251,7 +260,7 @@ private fun ChatBubble(message: ChatMessage) {
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = if (isUser) "You" else "Assistant",
@@ -260,13 +269,58 @@ private fun ChatBubble(message: ChatMessage) {
 
                 Text(message.text)
 
-                if (!message.routingInfo.isNullOrBlank()) {
-                    Text(
-                        text = message.routingInfo,
-                        fontSize = 11.sp
-                    )
+                if (!message.routingMode.isNullOrBlank() && !message.routingBackend.isNullOrBlank()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LiveQueryTag(message.routingMode)
+                        LiveQueryTag(message.routingBackend)
+                    }
+
+                    if (message.latencyMs != null) {
+                        Text(
+                            text = "latency = ${message.latencyMs}ms",
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LiveQueryTag(
+    text: String
+) {
+    val normalized = text.uppercase()
+
+    val containerColor = when {
+        normalized.contains("CLOUD") -> Color(0xFFEAF2FF)
+        normalized.contains("EDGE") -> Color(0xFFEAF8F1)
+        normalized.contains("PERFORMANCE") -> Color(0xFFF1ECFF)
+        normalized.contains("BALANCED") -> Color(0xFFFFF6E5)
+        normalized.contains("POWER") -> Color(0xFFEAF8F1)
+        else -> Color(0xFFF8FAFC)
+    }
+
+    val textColor = when {
+        normalized.contains("CLOUD") -> Color(0xFF0B63F6)
+        normalized.contains("EDGE") -> Color(0xFF0B8F5A)
+        normalized.contains("PERFORMANCE") -> Color(0xFF6D28D9)
+        normalized.contains("BALANCED") -> Color(0xFFB45309)
+        normalized.contains("POWER") -> Color(0xFF0B8F5A)
+        else -> Color(0xFF374151)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            fontSize = 11.sp,
+            color = textColor
+        )
     }
 }
