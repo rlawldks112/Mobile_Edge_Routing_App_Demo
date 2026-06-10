@@ -31,9 +31,12 @@ import kotlinx.coroutines.launch
 private val POLICIES = listOf("ALWAYS_CLOUD", "ALWAYS_EDGE", "ALWAYS_HYBRID")
 private const val DEFAULT_POLICY = "ALWAYS_EDGE"
 private val DATASETS = listOf(
-    "gsm8k_test.jsonl" to "datasets/gsm8k_test.jsonl",
-    "mmlu_test.jsonl" to "datasets/mmlu_test.jsonl",
-    "test.jsonl" to "datasets/test.jsonl"
+    "gsm8k" to "datasets/gsm8k_test.jsonl",
+    "mmlu" to "datasets/mmlu_test.jsonl",
+    "arc_easy" to "datasets/test.jsonl",
+    "GSM8K_test" to "datasets/heldout_gsm8k_test_100_exact.jsonl",
+    "MMLU_test" to "datasets/heldout_mmlu_test_100_exact.jsonl",
+    "ARC-Easy_test" to "datasets/heldout_arc_easy_test_100_exact.jsonl"
 )
 
 @Composable
